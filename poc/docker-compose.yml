@@ -1,0 +1,17 @@
+services:
+  target:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: uftp-poc-trixie
+    container_name: uftp-target
+
+  attacker:
+    build:
+      context: .
+      dockerfile: Dockerfile.attacker
+    image: uftp-poc-attacker
+    container_name: uftp-attacker
+    depends_on:
+      - target
+    command: sleep infinity
