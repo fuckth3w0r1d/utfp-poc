@@ -1,72 +1,43 @@
-# uftp (uftpd) unauthenticated remote heap out-of-bounds write leading to denial of service
+# UFTP uftpd unauthenticated remote heap out-of-bounds write (CVE-2026-154878)
 
-`uftpd`, the receiving daemon of the UFTP multicast file transfer suite, uses the 16-bit
-`section` field of a DONE packet as an index into `section_done[]`. The array is allocated
-from the file size declared in FILEINFO, and the index is never compared against that size.
-One unauthenticated DONE packet makes the daemon write past the allocation, and the
-corrupted glibc chunk header aborts the process at the next `free()`.
+Chinese report: [docs/REPORT_ZH.md](docs/REPORT_ZH.md) · English report: [docs/REPORT_EN.md](docs/REPORT_EN.md)
 
-The daemon runs as `root` under the shipped systemd unit and listens on UDP port 1044.
+## Overview
 
-| Item | Value |
-| --- | --- |
-| Affected versions | upstream UFTP 4.10.2 – 5.0.3 (5.0.3 is the newest release, code unchanged); distribution packages built from it, e.g. Debian 12 / 13 and Ubuntu 24.04 / 26.04 |
-| Class | CWE-787 out-of-bounds write |
-| Entry point | five UDP packets, default port 1044 |
-| Authentication | none |
+The receiving daemon `uftpd` of UFTP (uftp-multicast) by Dennis Bush uses the 16-bit `section` field of a DONE packet directly as an index into `section_done[]` without comparing it with the number of sections declared in FILEINFO. A few unauthenticated UDP packets trigger a heap out-of-bounds write that aborts the daemon (denial of service) in UFTP 4.10.0–4.10.2 and 5.0.0–5.0.4, fixed in 4.10.3 and 5.0.5.
 
-Full analysis: [docs/report.md](docs/report.md) (Chinese), [docs/report-en.md](docs/report-en.md) (English).
+## Layout
 
-## Verify
+```text
+.
+├── README.md
+├── docs/
+│   ├── REPORT_ZH.md          Chinese report
+│   └── REPORT_EN.md          English report
+├── img/
+│   └── run.png               screenshot of a successful run
+└── poc/
+    ├── Dockerfile            target image
+    ├── Dockerfile.attacker   attacker image
+    ├── docker-compose.yml    two-container setup
+    ├── target-init.sh        starts uftpd
+    ├── run.sh                one-command reproduction
+    └── exp/
+        └── exp.py            exploit
+```
 
-Docker and Docker Compose are the only requirements on the host.
+## Reproduction
+
+Docker and Docker Compose are the only host requirements. From the repository root:
 
 ```sh
 sh poc/run.sh
 ```
 
-The script builds two containers. `target` installs `uftp` from the Debian archive and
-starts `uftpd` with the distribution default arguments; `attacker` carries Python and
-`exp/exp.py`. It then runs the exploit and prints the result, the daemon state and the
-last log lines.
-
-`SECTION` changes the section value used for the trigger:
-
-```sh
-SECTION=65535 sh poc/run.sh
-```
-
-The exploit also runs standalone against any reachable `uftpd`:
+The script builds and starts both containers, runs the exploit (default `section=4096`), then prints the `uftpd` state and the last log lines. A successful run shows the daemon aborted with the log ending in `double free or corruption (!prev)`. Set `SECTION` to use another `section` value. The exploit also runs standalone against any reachable `uftpd`:
 
 ```sh
 python3 poc/exp/exp.py <host> 1044 --section 4096
 ```
 
 ![](img/run.png)
-
-## Layout
-
-```
-uftp-poc/
-├── README.md
-├── .gitignore
-├── docs/
-│   ├── report.md               report, Chinese
-│   ├── report-en.md            report, English
-│   └── vuldb-description.txt   description text used in the VulDB submission
-├── poc/
-│   ├── Dockerfile              target image: uftp from the Debian archive
-│   ├── Dockerfile.attacker     attacker image: Python and the exploit
-│   ├── docker-compose.yml      the two containers
-│   ├── target-init.sh          starts uftpd with the Debian default arguments
-│   ├── run.sh                  builds, runs the exploit, prints the result
-│   └── exp/exp.py              the exploit itself
-└── img/
-    └── run.png                 screenshot of a successful run
-```
-
-## Notes
-
-The upstream homepage
-
-https://uftp-multicast.sourceforge.net/

@@ -4,7 +4,8 @@
 A DONE packet carries a 16-bit section number.  uftpd stores it in nak_section_last,
 client_loop walks from nak_section_first up to that bound, and get_naks() uses each value
 as an index into section_done[] and naklist[].  Both arrays are sized from the file size
-declared in FILEINFO, so any section past the declared count writes outside the allocation.
+declared in FILEINFO and the index is never checked, so a section past the declared count
+writes past section_done[] on the heap.
 """
 
 import argparse
