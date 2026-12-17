@@ -1,6 +1,6 @@
 # UFTP uftpd unauthenticated remote heap out-of-bounds write (CVE-2026-154878)
 
-Chinese report: [docs/REPORT_ZH.md](docs/REPORT_ZH.md) · English report: [docs/REPORT_EN.md](docs/REPORT_EN.md)
+Chinese report: [docs/report-zh.md](docs/report-zh.md) · English report: [docs/report-en.md](docs/report-en.md)
 
 ## Overview
 
@@ -12,8 +12,8 @@ The receiving daemon `uftpd` of UFTP (uftp-multicast) by Dennis Bush uses the 16
 .
 ├── README.md
 ├── docs/
-│   ├── REPORT_ZH.md          Chinese report
-│   └── REPORT_EN.md          English report
+│   ├── report-zh.md          Chinese report
+│   └── report-en.md          English report
 ├── img/
 │   └── run.png               screenshot of a successful run
 └── poc/
