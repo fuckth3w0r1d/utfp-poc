@@ -2,7 +2,7 @@
 
 ## 概述
 
-`uftpd` 是 UFTP（uftp-multicast）的接收端守护进程。它把 DONE 报文中的 16 位 `section` 字段直接用作 `section_done[]` 的下标，而该数组按 FILEINFO 声明的文件大小分配，下标从未与分配的节数比较。未认证攻击者发送少量 UDP 报文即可触发堆越界写，破坏堆元数据并使守护进程在下一次 `free()` 时中止。
+`uftpd` 是 UFTP（uftp-multicast）的接收端守护进程。它把 DONE 报文中的 16 位 `section` 字段直接用作 `section_done[]` 的下标，而该数组按 FILEINFO 声明的文件大小分配，下标从未与分配的节数比较。未认证攻击者发送五个 UDP 报文即可触发堆越界写，破坏堆元数据并使守护进程在下一次 `free()` 时中止。
 
 ## 影响版本
 
@@ -45,16 +45,15 @@ for (section = group->fileinfo.nak_section_first;
 
 ## 利用分析
 
-利用共发送六个未认证 UDP 报文：
+利用共发送五个未认证 UDP 报文：
 
-1. ANNOUNCE，探测用，使 `uftpd` 回复 REGISTER，攻击者从回复中取得守护进程 UID。
-2. ANNOUNCE，声明块大小为 1024 字节。
-3. REG_CONF，使用取得的 UID 完成注册。
-4. FILEINFO，声明 2 KB 文件，使 `blocks = 2`、`sections = 1`。
-5. 一个界内 FILESEG。
-6. DONE，`section` 取超出 `sections` 的值，PoC 默认 4096。
+1. ANNOUNCE，声明块大小为 1024 字节，并使 `uftpd` 回复 REGISTER，攻击者从回复中取得守护进程 UID。
+2. REG_CONF，使用取得的 UID 完成注册。
+3. FILEINFO，声明 2 KB 文件，使 `blocks = 2`、`sections = 1`。
+4. 一个界内 FILESEG。
+5. DONE，`section` 取超出 `sections` 的值，PoC 默认 4096。
 
-第 6 个报文把 `section` 存入 `nak_section_last`，主循环随即从 `nak_section_first` 起逐节调用 `get_naks()`，越界访问沿堆向后推进。每次写入的值都是 `0x01`；一旦改写 glibc 堆块头部等元数据，守护进程在下一次 `free()` 时收到 SIGABRT 而中止。实测 `section=4096` 一次触发即中止，日志以 `double free or corruption (!prev)` 结束。
+第 5 个报文把 `section` 存入 `nak_section_last`，主循环随即从 `nak_section_first` 起逐节调用 `get_naks()`，越界访问沿堆向后推进。每次写入的值都是 `0x01`；一旦改写 glibc 堆块头部等元数据，守护进程在下一次 `free()` 时收到 SIGABRT 而中止。实测 `section=4096` 一次触发即中止，日志以 `double free or corruption (!prev)` 结束。
 
 ## 修复建议
 

@@ -4,7 +4,7 @@ Chinese report: [docs/REPORT_ZH.md](docs/REPORT_ZH.md) · English report: [docs/
 
 ## Overview
 
-The receiving daemon `uftpd` of UFTP (uftp-multicast) by Dennis Bush uses the 16-bit `section` field of a DONE packet directly as an index into `section_done[]` without comparing it with the number of sections declared in FILEINFO. A few unauthenticated UDP packets trigger a heap out-of-bounds write that aborts the daemon (denial of service) in UFTP 4.10.0–4.10.2 and 5.0.0–5.0.4, fixed in 4.10.3 and 5.0.5.
+The receiving daemon `uftpd` of UFTP (uftp-multicast) by Dennis Bush uses the 16-bit `section` field of a DONE packet directly as an index into `section_done[]` without comparing it with the number of sections declared in FILEINFO. Five unauthenticated UDP packets trigger a heap out-of-bounds write that aborts the daemon (denial of service) in UFTP 4.10.0–4.10.2 and 5.0.0–5.0.4, fixed in 4.10.3 and 5.0.5.
 
 ## Layout
 

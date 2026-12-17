@@ -2,7 +2,7 @@
 
 ## Overview
 
-`uftpd` is the receiving daemon of UFTP (uftp-multicast). It uses the 16-bit `section` field of a DONE packet directly as an index into `section_done[]`, an array allocated from the file size declared in FILEINFO, and never compares the index with the allocated number of sections. A few unauthenticated UDP packets trigger a heap out-of-bounds write that corrupts heap metadata and aborts the daemon at the next `free()`.
+`uftpd` is the receiving daemon of UFTP (uftp-multicast). It uses the 16-bit `section` field of a DONE packet directly as an index into `section_done[]`, an array allocated from the file size declared in FILEINFO, and never compares the index with the allocated number of sections. Five unauthenticated UDP packets trigger a heap out-of-bounds write that corrupts heap metadata and aborts the daemon at the next `free()`.
 
 ## Affected Versions
 
@@ -45,16 +45,15 @@ A section number beyond the declared count reaches `section_done[section] = 1` a
 
 ## Exploitation Analysis
 
-The exploit sends six unauthenticated UDP packets:
+The exploit sends five unauthenticated UDP packets:
 
-1. ANNOUNCE as a probe; `uftpd` answers with REGISTER, from which the attacker reads the daemon UID.
-2. ANNOUNCE, declaring a block size of 1024 bytes.
-3. REG_CONF, registering with that UID.
-4. FILEINFO, declaring a 2 KB file so that `blocks = 2` and `sections = 1`.
-5. One in-range FILESEG.
-6. DONE with a `section` beyond `sections`; the PoC uses 4096 by default.
+1. ANNOUNCE, declaring a block size of 1024 bytes; `uftpd` answers with REGISTER, from which the attacker reads the daemon UID.
+2. REG_CONF, registering with that UID.
+3. FILEINFO, declaring a 2 KB file so that `blocks = 2` and `sections = 1`.
+4. One in-range FILESEG.
+5. DONE with a `section` beyond `sections`; the PoC uses 4096 by default.
 
-The sixth packet stores `section` in `nak_section_last`, and the main loop calls `get_naks()` for each section from `nak_section_first` up to that bound, so the out-of-bounds accesses march along the heap. Every write stores `0x01`. Once glibc heap metadata such as a chunk header is overwritten, the daemon receives SIGABRT at the next `free()`. With `section=4096` a single trigger aborts the daemon and the log ends with `double free or corruption (!prev)`.
+The fifth packet stores `section` in `nak_section_last`, and the main loop calls `get_naks()` for each section from `nak_section_first` up to that bound, so the out-of-bounds accesses march along the heap. Every write stores `0x01`. Once glibc heap metadata such as a chunk header is overwritten, the daemon receives SIGABRT at the next `free()`. With `section=4096` a single trigger aborts the daemon and the log ends with `double free or corruption (!prev)`.
 
 ## Remediation
 

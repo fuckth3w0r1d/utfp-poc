@@ -20,7 +20,7 @@ sleep 1
 docker compose exec -T attacker python3 /poc/exp.py target 1044 --section ${SECTION:-4096} || true
 
 sleep 2
-echo "--- daemon state after the packet ---"
+echo "--- daemon state after the exploit ---"
 STATE=$(docker compose exec -T target sh -c \
 	'ps -o stat= -p $(pidof uftpd 2>/dev/null) 2>/dev/null | tr -d " "' 2>/dev/null || true)
 case "$STATE" in
